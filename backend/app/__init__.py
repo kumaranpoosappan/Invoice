@@ -1,0 +1,1 @@
+"""Invoice Dashboard Backend Application"""
