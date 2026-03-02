@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect, memo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Search,
   Filter,
@@ -9,11 +9,72 @@ import {
   ChevronRight,
   Eye,
   MoreHorizontal,
+  FileEdit,
 } from 'lucide-react'
 import { invoiceService, InvoiceFilters } from '../services/invoiceService'
+import { Invoice } from '../types'
 import { formatCurrency, formatDate, getStatusColor, cn } from '../lib/utils'
 
+// Memoized table row component for better performance
+const InvoiceRow = memo(function InvoiceRow({ invoice }: { invoice: Invoice }) {
+  return (
+    <tr className="hover:bg-gray-50 transition-colors">
+      <td className="px-6 py-4">
+        <div>
+          <p className="text-sm font-medium text-gray-900">
+            {invoice.invoice_number}
+          </p>
+          <p className="text-xs text-gray-500">{invoice.po_number || '-'}</p>
+        </div>
+      </td>
+      <td className="px-6 py-4">
+        <p className="text-sm text-gray-900">{invoice.vendor_name || '-'}</p>
+      </td>
+      <td className="px-6 py-4">
+        <div>
+          <p className="text-sm text-gray-900">{formatDate(invoice.invoice_date)}</p>
+          <p className="text-xs text-gray-500">Due: {formatDate(invoice.due_date)}</p>
+        </div>
+      </td>
+      <td className="px-6 py-4">
+        <p className="text-sm font-medium text-gray-900">
+          {formatCurrency(invoice.total_amount, invoice.currency)}
+        </p>
+      </td>
+      <td className="px-6 py-4">
+        <span className={cn(
+          'inline-flex px-2.5 py-1 rounded-full text-xs font-medium capitalize',
+          getStatusColor(invoice.status)
+        )}>
+          {invoice.status?.replace('_', ' ') || 'Unknown'}
+        </span>
+      </td>
+      <td className="px-6 py-4">
+        <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
+          {invoice.source_system || '-'}
+        </span>
+      </td>
+      <td className="px-6 py-4 text-right">
+        <div className="flex items-center justify-end gap-2">
+          <Link
+            to={`/invoices/${invoice.id}`}
+            className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
+          >
+            <Eye className="w-4 h-4" />
+          </Link>
+          <button className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors">
+            <MoreHorizontal className="w-4 h-4" />
+          </button>
+        </div>
+      </td>
+    </tr>
+  )
+})
+
 export default function InvoicesPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialStatus = searchParams.get('status') || ''
+  
   const [filters, setFilters] = useState<InvoiceFilters>({
     page: 1,
     page_size: 20,
@@ -21,16 +82,37 @@ export default function InvoicesPage() {
     sort_order: 'desc',
   })
   const [searchTerm, setSearchTerm] = useState('')
-  const [statusFilter, setStatusFilter] = useState<string>('')
+  const [statusFilter, setStatusFilter] = useState<string>(initialStatus)
+  
+  // Update status filter when URL changes
+  useEffect(() => {
+    const urlStatus = searchParams.get('status') || ''
+    if (urlStatus !== statusFilter) {
+      setStatusFilter(urlStatus)
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams])
   
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ['invoices', filters],
+    queryKey: ['invoices', filters, statusFilter],
     queryFn: () => invoiceService.getInvoices({
       ...filters,
       search: searchTerm || undefined,
       status: statusFilter || undefined,
     }),
   })
+  
+  const handleShowDrafts = () => {
+    setStatusFilter('draft')
+    setSearchParams({ status: 'draft' })
+    setFilters((prev) => ({ ...prev, page: 1 }))
+  }
+  
+  const handleClearFilter = () => {
+    setStatusFilter('')
+    setSearchParams({})
+    setFilters((prev) => ({ ...prev, page: 1 }))
+  }
   
   const handleSearch = () => {
     setFilters((prev) => ({ ...prev, page: 1 }))
@@ -49,10 +131,36 @@ export default function InvoicesPage() {
           <h1 className="text-2xl font-bold text-gray-900">Invoices</h1>
           <p className="text-gray-500 mt-1">Manage and process invoices</p>
         </div>
-        <button className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors">
-          <Plus className="w-4 h-4" />
-          New Invoice
-        </button>
+        <div className="flex items-center gap-3">
+          {statusFilter && (
+            <button
+              onClick={handleClearFilter}
+              className="flex items-center gap-2 px-3 py-2 text-sm text-gray-600 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition-colors"
+            >
+              ✕ Clear Filter
+            </button>
+          )}
+          <Link 
+            to="/invoices?status=draft"
+            onClick={handleShowDrafts}
+            className={cn(
+              "flex items-center gap-2 px-4 py-2 border rounded-lg transition-colors",
+              statusFilter === 'draft' 
+                ? "bg-amber-100 border-amber-300 text-amber-800" 
+                : "border-gray-300 text-gray-700 hover:bg-gray-50"
+            )}
+          >
+            <FileEdit className="w-4 h-4" />
+            View Drafts
+          </Link>
+          <Link 
+            to="/invoices/new"
+            className="flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            New Invoice
+          </Link>
+        </div>
       </div>
       
       {/* Filters */}
@@ -81,6 +189,7 @@ export default function InvoicesPage() {
             className="px-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
           >
             <option value="">All Status</option>
+            <option value="draft">Draft</option>
             <option value="pending">Pending</option>
             <option value="in_review">In Review</option>
             <option value="approved">Approved</option>
@@ -142,56 +251,7 @@ export default function InvoicesPage() {
                 </tr>
               ) : (
                 data?.items.map((invoice) => (
-                  <tr key={invoice.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4">
-                      <div>
-                        <p className="text-sm font-medium text-gray-900">
-                          {invoice.invoice_number}
-                        </p>
-                        <p className="text-xs text-gray-500">{invoice.po_number}</p>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <p className="text-sm text-gray-900">{invoice.vendor_name}</p>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div>
-                        <p className="text-sm text-gray-900">{formatDate(invoice.invoice_date)}</p>
-                        <p className="text-xs text-gray-500">Due: {formatDate(invoice.due_date)}</p>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <p className="text-sm font-medium text-gray-900">
-                        {formatCurrency(invoice.total_amount, invoice.currency)}
-                      </p>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={cn(
-                        'inline-flex px-2.5 py-1 rounded-full text-xs font-medium capitalize',
-                        getStatusColor(invoice.status)
-                      )}>
-                        {invoice.status.replace('_', ' ')}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded">
-                        {invoice.source_system}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Link
-                          to={`/invoices/${invoice.id}`}
-                          className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
-                        >
-                          <Eye className="w-4 h-4" />
-                        </Link>
-                        <button className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors">
-                          <MoreHorizontal className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                  <InvoiceRow key={invoice.id} invoice={invoice} />
                 ))
               )}
             </tbody>

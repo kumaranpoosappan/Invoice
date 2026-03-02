@@ -18,8 +18,10 @@ export function formatNumber(value: number): string {
   return new Intl.NumberFormat('en-US').format(value)
 }
 
-export function formatDate(date: string | Date): string {
+export function formatDate(date: string | Date | null | undefined): string {
+  if (!date) return '-'
   const d = typeof date === 'string' ? new Date(date) : date
+  if (isNaN(d.getTime())) return '-'
   return new Intl.DateTimeFormat('en-US', {
     year: 'numeric',
     month: 'short',
@@ -27,8 +29,10 @@ export function formatDate(date: string | Date): string {
   }).format(d)
 }
 
-export function formatDateTime(date: string | Date): string {
+export function formatDateTime(date: string | Date | null | undefined): string {
+  if (!date) return '-'
   const d = typeof date === 'string' ? new Date(date) : date
+  if (isNaN(d.getTime())) return '-'
   return new Intl.DateTimeFormat('en-US', {
     year: 'numeric',
     month: 'short',
@@ -56,6 +60,7 @@ export function formatRelativeTime(date: string | Date): string {
 
 export function getStatusColor(status: string): string {
   const colors: Record<string, string> = {
+    draft: 'bg-gray-100 text-gray-700 border border-gray-300',
     pending: 'bg-yellow-100 text-yellow-800',
     in_review: 'bg-blue-100 text-blue-800',
     approved: 'bg-green-100 text-green-800',

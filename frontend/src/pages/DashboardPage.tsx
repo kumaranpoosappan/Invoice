@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import {
   TrendingUp,
   TrendingDown,
@@ -6,6 +7,7 @@ import {
   Clock,
   CheckCircle,
   XCircle,
+  FileEdit,
 } from 'lucide-react'
 import {
   BarChart,
@@ -73,7 +75,7 @@ export default function DashboardPage() {
       </div>
       
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
         <SummaryCard
           title="Total Invoices"
           value={summary?.total_invoices || 0}
@@ -100,6 +102,10 @@ export default function DashboardPage() {
           value={summary?.rejected_invoices || 0}
           icon={XCircle}
           color="red"
+          loading={summaryLoading}
+        />
+        <DraftCard
+          count={summary?.draft_invoices || 0}
           loading={summaryLoading}
         />
       </div>
@@ -271,5 +277,34 @@ function KPICard({ kpi }: KPICardProps) {
         </span>
       </div>
     </div>
+  )
+}
+
+// Draft Card Component with Link
+interface DraftCardProps {
+  count: number
+  loading?: boolean
+}
+
+function DraftCard({ count, loading }: DraftCardProps) {
+  return (
+    <Link to="/invoices?status=draft" className="block">
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 hover:border-amber-300 hover:shadow-md transition-all cursor-pointer">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm text-gray-500">Drafts</p>
+            {loading ? (
+              <div className="h-8 w-16 bg-gray-200 animate-pulse rounded mt-1"></div>
+            ) : (
+              <p className="text-2xl font-bold text-gray-900 mt-1">{count.toLocaleString()}</p>
+            )}
+          </div>
+          <div className="w-12 h-12 rounded-lg flex items-center justify-center bg-amber-50 text-amber-600">
+            <FileEdit className="w-6 h-6" />
+          </div>
+        </div>
+        <p className="text-xs text-amber-600 mt-2">Click to view drafts →</p>
+      </div>
+    </Link>
   )
 }

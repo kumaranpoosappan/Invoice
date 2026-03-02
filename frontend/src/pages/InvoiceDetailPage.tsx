@@ -15,6 +15,7 @@ import {
 import { invoiceService } from '../services/invoiceService'
 import { formatCurrency, formatDate, formatDateTime, getStatusColor, cn } from '../lib/utils'
 import toast from 'react-hot-toast'
+import api from '../services/api'
 
 export default function InvoiceDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -25,6 +26,39 @@ export default function InvoiceDetailPage() {
     queryFn: () => invoiceService.getInvoice(id!),
     enabled: !!id,
   })
+  
+  const handleDownloadAttachment = async () => {
+    if (!id) return
+    try {
+      const response = await api.get(`/invoices/${id}/attachment`, {
+        responseType: 'blob'
+      })
+      
+      // Get filename from content-disposition header or use default
+      const contentDisposition = response.headers['content-disposition']
+      let filename = 'invoice-attachment.pdf'
+      if (contentDisposition) {
+        const matches = contentDisposition.match(/filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/)
+        if (matches && matches[1]) {
+          filename = matches[1].replace(/['"]/g, '')
+        }
+      }
+      
+      // Create download link
+      const url = window.URL.createObjectURL(new Blob([response.data]))
+      const link = document.createElement('a')
+      link.href = url
+      link.setAttribute('download', filename)
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      window.URL.revokeObjectURL(url)
+      
+      toast.success('Attachment downloaded')
+    } catch (error) {
+      toast.error('Failed to download attachment')
+    }
+  }
   
   const handleApprove = async () => {
     if (!id) return
@@ -258,12 +292,17 @@ export default function InvoiceDetailPage() {
             {invoice.attachments?.length ? (
               <div className="space-y-2">
                 {invoice.attachments.map((att) => (
-                  <div key={att.id} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                  <button
+                    key={att.id}
+                    onClick={() => handleDownloadAttachment()}
+                    className="w-full flex items-center justify-between p-2 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors cursor-pointer"
+                  >
                     <div className="flex items-center gap-2">
                       <FileText className="w-4 h-4 text-gray-400" />
                       <span className="text-sm text-gray-700 truncate">{att.filename}</span>
                     </div>
-                  </div>
+                    <span className="text-xs text-blue-600 hover:underline">Download</span>
+                  </button>
                 ))}
               </div>
             ) : (

@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 import random
 
 from app.core.security import get_current_user
+from app.api.routes.invoices import MOCK_INVOICES
 
 router = APIRouter(prefix="/dashboard")
 
@@ -15,16 +16,29 @@ router = APIRouter(prefix="/dashboard")
 @router.get("/summary")
 async def get_dashboard_summary(current_user: dict = Depends(get_current_user)):
     """
-    Get dashboard summary with key metrics
+    Get dashboard summary with key metrics (dynamic based on actual data)
     """
+    # Calculate actual counts from MOCK_INVOICES
+    total_invoices = len(MOCK_INVOICES)
+    pending_invoices = len([inv for inv in MOCK_INVOICES if inv.get("status") == "pending"])
+    approved_invoices = len([inv for inv in MOCK_INVOICES if inv.get("status") == "approved"])
+    rejected_invoices = len([inv for inv in MOCK_INVOICES if inv.get("status") == "rejected"])
+    draft_invoices = len([inv for inv in MOCK_INVOICES if inv.get("status") == "draft"])
+    
+    # Calculate amounts
+    total_amount = sum(inv.get("total_amount", 0) for inv in MOCK_INVOICES)
+    pending_amount = sum(inv.get("total_amount", 0) for inv in MOCK_INVOICES if inv.get("status") == "pending")
+    approved_amount = sum(inv.get("total_amount", 0) for inv in MOCK_INVOICES if inv.get("status") == "approved")
+    
     return {
-        "total_invoices": 1254,
-        "pending_invoices": 87,
-        "approved_invoices": 1089,
-        "rejected_invoices": 78,
-        "total_amount": 2456789.50,
-        "pending_amount": 156234.00,
-        "approved_amount": 2234567.50,
+        "total_invoices": total_invoices,
+        "pending_invoices": pending_invoices,
+        "approved_invoices": approved_invoices,
+        "rejected_invoices": rejected_invoices,
+        "draft_invoices": draft_invoices,
+        "total_amount": round(total_amount, 2),
+        "pending_amount": round(pending_amount, 2),
+        "approved_amount": round(approved_amount, 2),
         "currency": "USD",
         "last_updated": datetime.utcnow().isoformat()
     }

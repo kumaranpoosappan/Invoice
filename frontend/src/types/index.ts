@@ -84,6 +84,7 @@ export interface DashboardSummary {
   pending_invoices: number
   approved_invoices: number
   rejected_invoices: number
+  draft_invoices: number
   total_amount: number
   pending_amount: number
   approved_amount: number
